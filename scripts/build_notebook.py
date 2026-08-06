@@ -33,12 +33,15 @@ c.append(new_markdown_cell(
 
 **The original StarDist run over-detected nuclei by 2.68x, the cause was the
 probability threshold (not over-splitting), and re-segmenting the whole slide at
-`prob_thresh = 0.38` brings the count to within 2.6% of the Xenium reference.**
+`prob_thresh = 0.38` brings the count to within 2.5% of the Xenium reference**
+(3,941/mm²; this figure is sensitive to the 100 µm tissue-binning grid origin at the
+~0.15% level — 3,935–3,941/mm² depending on grid offset — so read the agreement as
+"within ~2.5–2.6%", not to false precision).
 
 | | objects | nuclei / mm² | median NN (µm) | frac < 3 µm |
 |---|---|---|---|---|
 | StarDist `prob=0.02` (original) | 487,828 | 10,843 | 4.10 | 21.4% |
-| **StarDist `prob=0.38` (corrected)** | **173,835** | **3,935** | **6.26** | **1.97%** |
+| **StarDist `prob=0.38` (corrected)** | **173,835** | **3,941** | **6.26** | **1.97%** |
 | Xenium Rep1 (reference) | 167,780 | 4,041 | 9.43 | 0.0% |
 
 ## Caveat — read this before quoting the result
@@ -131,7 +134,7 @@ decisive artefact: **21.4% of detections lie within 3 µm of another** — a nuc
 differ from each other by only ~1.3x, so the gap is far outside replicate
 variability.
 
-The corrected `prob=0.38` run lands at **3,935/mm², 2.6% below Xenium**, and the
+The corrected `prob=0.38` run lands at **3,941/mm², 2.5% below Xenium**, and the
 sub-3 µm duplicate fraction collapses from 21.4% to 1.97%. Median NN spacing
 improves to 6.26 µm but does **not** reach 9.43 µm — see §6."""))
 
@@ -408,7 +411,7 @@ even the density comparison assumes comparable tissue composition across the two
 cuts.
 
 **What can honestly be claimed:** the corrected `prob=0.38` segmentation is
-**density-matched to within 2.6% of a conservative independent reference**, and
+**density-matched to within 2.5% of a conservative independent reference**, and
 reproduces that reference's spatial architecture after registration. It is **not**
 "validated against ground truth", and the residual NN-spacing gap should be
 reported, not explained away. Settling it would require a directly annotated H&E —
@@ -432,7 +435,7 @@ c.append(new_markdown_cell(
    global-percentile normalization — validated at +3.4%, and reproducing the known
    slide-wide density at `p=0.02` to within 3.2%.
 4. The whole-slide re-run **`all_nuclei_centroids_scale2_prob038_nms04.csv`** gives
-   **173,835 nuclei, 3,935/mm² — within 2.6% of Xenium**; median NN 6.26 µm,
+   **173,835 nuclei, 3,941/mm² — within 2.5% of Xenium**; median NN 6.26 µm,
    frac<3 µm 1.97%. Spatially it retains the architecture the original run found.
 5. **Caveat (§6):** density and NN spacing cannot both be matched, because Xenium
    only counts transcript-bearing cells. Xenium is a **conservative reference**, on

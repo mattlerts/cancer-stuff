@@ -20,11 +20,17 @@ characteristics should be similar if the StarDist segmentation is accurate.
 The current deliverable is the corrected whole-slide segmentation
 `data/stardist/all_nuclei_centroids_scale2_prob038_nms04.csv` (details below).
 
-`evaluation_stardist_vs_xenium.ipynb` (executed, figures embedded) holds the original
-comparison — side-by-side density maps of Xenium vs StarDist registered to the same tissue
-area, plus density/spacing numbers. **It still reflects the old `prob_thresh=0.02` run and
-has not been regenerated against the corrected CSV**, so its headline numbers are the
-over-segmented ones. Regenerating it is the main outstanding task.
+`evaluation_stardist_vs_xenium.ipynb` is **current and fully executed** (2026-08-06) against
+both the prob002 and prob038 CSVs plus both Xenium replicates. It holds the whole comparison:
+the four-way stats table, the merge sweep, the threshold sweep, masked-NCC registration, the
+three-panel density maps, green/magenta overlays and the local-density hexbins. Every number
+in its markdown is backed by computed cell output. Its five figures are also extracted to
+`results/figures/nb_fig01..05.png`.
+
+Execute it with nbclient (the `jupyter` CLI dispatch is broken in this env), setting the
+resource path to `notebooks/` — cell 1 does `sys.path.insert(0, dirname(getcwd())/"src")` and
+so requires cwd to be `notebooks/`:
+`uv run --with numpy --with pandas --with scipy --with matplotlib --with scikit-image --with nbformat --with nbclient --with ipykernel python <runner>.py`
 
 ### Layout
 
@@ -132,12 +138,19 @@ resolves numpy 2.5.1, pandas 3.0.5, scipy 1.18.0.
 
 ### Next steps
 
-1. Regenerate `evaluation_stardist_vs_xenium.ipynb` against the prob038 CSV — it still
-   reports the old `prob_thresh=0.02` numbers. `build_notebook.py` hardcodes the prob002
-   filename, so that needs parameterising first.
-2. Delete or archive the invalid v1 sweep outputs (`prob_sweep_results.csv`,
+1. ~~Regenerate the notebook against the prob038 CSV.~~ **Done 2026-08-06** — `build_notebook.py`
+   reads both CSVs from `paths.py` and the notebook is executed with figures embedded.
+2. Hand-annotate a few H&E patches. It is the only reference that counts the same objects
+   StarDist does, and the only way to settle whether the true threshold is nearer 0.38 or the
+   0.6925 default (see the density-vs-spacing caveat above).
+3. Export nucleus areas alongside centroids from `segment_fullslide.py`, and eyeball a few
+   crops of the segmentation drawn on the H&E. **Nobody has yet visually inspected a single
+   segmented nucleus** — the whole evaluation is point-pattern statistics on centroids, so it
+   validates counts and positions but says nothing about boundary quality. Xenium's
+   `nucleus_area` (median 33.2 µm², equiv. diameter 6.51 µm) is waiting as a comparison.
+4. Delete or archive the invalid v1 sweep outputs (`prob_sweep_results.csv`,
    `fig_prob_sweep.png`) so they can't be mistaken for current results.
-3. Consolidate the duplicated µm/px, bin-size and Xenium-reference constants before adding
+5. Consolidate the duplicated µm/px, bin-size and Xenium-reference constants before adding
    any new analysis — they are already inconsistent across files.
 
 ### Data
