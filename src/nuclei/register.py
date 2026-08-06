@@ -4,6 +4,13 @@ scipy-only (no scikit-image). Produces a verification figure."""
 import numpy as np, pandas as pd
 from scipy.ndimage import gaussian_filter, rotate as ndrotate
 from scipy.signal import fftconvolve
+
+try:
+    from . import paths
+except ImportError:  # run as a script
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import paths
 # NOTE: no matplotlib backend is set at import, so importing this module from a notebook
 # leaves the inline backend intact. The __main__ block below sets Agg for headless PNGs.
 
@@ -84,8 +91,8 @@ def align_he_to_xenium(gsd, best, xen_shape):
 def main():
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    sd = pd.read_csv("all_nuclei_centroids_scale2_prob002_nms04.csv")[["x", "y"]].to_numpy() * UM
-    xen = pd.read_csv("Xenium_Rep1_cells.csv.gz")[["x_centroid", "y_centroid"]].to_numpy()
+    sd = pd.read_csv(paths.STARDIST_CSV)[["x", "y"]].to_numpy() * UM
+    xen = pd.read_csv(paths.XENIUM_CSV)[["x_centroid", "y_centroid"]].to_numpy()
     gsd, gxen = raster(sd), raster(xen)
     Fsd, Fxen = np.log1p(gsd), np.log1p(gxen)  # compress StarDist's inflated dynamic range
 
@@ -109,7 +116,7 @@ def main():
     ov[..., 0] = ov[..., 2] = np.clip(aligned / (vms + 1e-9), 0, 1)
     ax[2].imshow(ov, origin="lower")
     ax[2].set_title("Overlay (green=Xenium, magenta=StarDist)")
-    fig.savefig("dev_registered.png", dpi=110, bbox_inches="tight")
+    fig.savefig(paths.figure("dev_registered.png"), dpi=110, bbox_inches="tight")
     print("score=%.3f saved dev_registered.png" % b["score"])
 
 if __name__ == "__main__":

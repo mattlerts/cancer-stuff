@@ -24,10 +24,15 @@ import time
 import numpy as np
 from scipy import ndimage as ndi
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src"))
+from nuclei import paths
+
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
-TIF_PATH = "CytAssist_FFPE_Human_Breast_Cancer_tissue_image.tif"
-CACHE = "gpu_bench_cache.npz"
+TIF_PATH = paths.TIF
+CACHE = paths.cache("gpu_bench_cache.npz")
 X0, Y0 = 5120, 4096
 TILE = 1024
 SCALE = 2.0
@@ -89,7 +94,7 @@ def main():
     c = counts(model, prob_ref, dist_ref)
     results.append(("cpu_keras_fp32", min(ts), np.mean(ts), 0.0, 0.0, c))
 
-    from gpu_stardist import GpuStarDist
+    from nuclei.gpu_stardist import GpuStarDist
     for name, prec in [("onnx_cpu_ep_fp32", "cpu"),
                        ("onnx_cuda_fp32(TF32 off)", "fp32"),
                        ("onnx_cuda_tf32", "tf32"),

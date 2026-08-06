@@ -71,8 +71,15 @@ from scipy.spatial import cKDTree
 import tifffile
 from csbdeep.utils import normalize
 
-TIF_PATH = "CytAssist_FFPE_Human_Breast_Cancer_tissue_image.tif"
-CSV_PATH = "all_nuclei_centroids_scale2_prob002_nms04.csv"
+try:
+    from . import paths
+except ImportError:  # run as a script
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import paths
+
+TIF_PATH = paths.TIF
+CSV_PATH = paths.STARDIST_CSV
 UM_PER_PX = 0.4302
 TILE = 1024  # full-res px, pre-scale
 SCALE = 2.0
@@ -401,7 +408,7 @@ def main():
         print(f"relative factor never crosses {RELATIVE_TARGET:.3f} within the "
               f"swept thresholds", flush=True)
 
-    with open("prob_sweep2_results.csv", "w", newline="") as f:
+    with open(paths.table("prob_sweep2_results.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=[
             "prob_thresh", "total_detections", "weighted_density_per_mm2",
             "mean_density_per_mm2_unweighted", "median_nn_um", "frac_nn_lt_3um",
@@ -453,7 +460,7 @@ def main():
     fig.suptitle(f"Stratified tile-based prob_thresh sweep v2 (n={len(tiles)} tiles, "
                   f"{TILES_PER_QUARTILE}/quartile, {TILE}px, scale={SCALE}, nms={NMS_THRESH})")
     fig.tight_layout()
-    fig.savefig("fig_prob_sweep2.png", dpi=150)
+    fig.savefig(paths.figure("fig_prob_sweep2.png"), dpi=150)
     print("wrote fig_prob_sweep2.png", flush=True)
 
     print(f"\ntotal wall time: {time.time() - t0:.1f}s", flush=True)

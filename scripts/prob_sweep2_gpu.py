@@ -24,7 +24,12 @@ from scipy import ndimage as ndi
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
-import prob_sweep2 as ps  # reuse its constants + tile-selection logic verbatim
+from nuclei import prob_sweep2 as ps  # reuse its constants + tile-selection logic verbatim
+
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src"))
+from nuclei import paths
 
 PRECISION = sys.argv[1] if len(sys.argv) > 1 else "tf32"
 
@@ -32,7 +37,7 @@ PRECISION = sys.argv[1] if len(sys.argv) > 1 else "tf32"
 def main():
     t0 = time.time()
     import tifffile
-    from gpu_stardist import GpuStarDist
+    from nuclei.gpu_stardist import GpuStarDist
 
     xs_csv, ys_csv = ps.load_csv_xy(ps.CSV_PATH)
     print(f"{len(xs_csv)} centroids", flush=True)
@@ -111,7 +116,7 @@ def main():
         print(f"prob_thresh={pt:.4f} total={total:7d} weighted_density={weighted:8.1f}/mm^2 "
               f"rel={rows[-1]['relative_factor_vs_002']:.3f}", flush=True)
 
-    with open("prob_sweep2_gpu_results.csv", "w", newline="") as f:
+    with open(paths.table("prob_sweep2_gpu_results.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         for r in rows:
@@ -134,7 +139,7 @@ def main():
     for a in axes:
         a.set_xlabel("prob_thresh"); a.grid(alpha=0.3); a.legend()
     fig.suptitle(f"prob_thresh sweep -- GPU ONNX ({PRECISION}), 16 stratified tiles")
-    fig.tight_layout(); fig.savefig("fig_prob_sweep2_gpu.png", dpi=150)
+    fig.tight_layout(); fig.savefig(paths.figure("fig_prob_sweep2_gpu.png"), dpi=150)
     print(f"\nwrote prob_sweep2_gpu_results.csv, fig_prob_sweep2_gpu.png; "
           f"total {time.time()-t0:.1f}s", flush=True)
 

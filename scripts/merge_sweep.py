@@ -23,11 +23,16 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src"))
+from nuclei import paths
+
 UM_PER_PX = 55.0 / 127.8358082731091   # 0.4302 um/px
 BIN_UM = 100.0
 BIN_AREA_MM2 = (BIN_UM / 1000.0) ** 2
 
-STARDIST_CSV = "all_nuclei_centroids_scale2_prob002_nms04.csv"
+STARDIST_CSV = paths.STARDIST_CSV
 RADII_UM = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
 # Xenium Rep1 reference (from compare_segmentation.py output)
@@ -114,7 +119,7 @@ def main():
             cluster_size_dist = dict(zip(vals.astype(int).tolist(), cnts.tolist()))
 
     df = pd.DataFrame(results)
-    df.to_csv("merge_sweep_results.csv", index=False)
+    df.to_csv(paths.table("merge_sweep_results.csv"), index=False)
     print("\nSaved merge_sweep_results.csv")
 
     # find radius where density crosses Xenium reference
@@ -159,7 +164,7 @@ def main():
     ax.legend()
 
     fig.tight_layout()
-    fig.savefig("fig_merge_sweep.png", dpi=150)
+    fig.savefig(paths.figure("fig_merge_sweep.png"), dpi=150)
     print("Saved fig_merge_sweep.png")
 
 

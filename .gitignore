@@ -2,17 +2,20 @@
 __pycache__/
 *.pyc
 
-# StarDist smoke-test venv
+# Virtualenvs
 .venv-stardist/
+.venv-gpu/
 
 # macOS archive artifact
 __MACOSX/
 
-# Full-res H&E TIFF (1.27 GB, external input)
-CytAssist_FFPE_Human_Breast_Cancer_tissue_image.tif
+# Full-res H&E TIFF (1.27 GB, external input -- re-download after clone, see CLAUDE.md)
+data/images/*.tif
 
-# GPU env / ONNX exports
-.venv-gpu/
-onnx/
+# ONNX model exports (regenerable: python src/nuclei/gpu_stardist.py --export)
+models/onnx/
 *.onnx
-gpu_bench_cache.npz
+
+# Large derived caches. Small .npy caches under results/cache/ stay tracked;
+# this one is 50 MB and trivially regenerable.
+results/cache/gpu_bench_cache.npz

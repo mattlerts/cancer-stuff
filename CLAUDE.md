@@ -18,7 +18,7 @@ characteristics should be similar if the StarDist segmentation is accurate.
 ## Current state
 
 The current deliverable is the corrected whole-slide segmentation
-`all_nuclei_centroids_scale2_prob038_nms04.csv` (details below).
+`data/stardist/all_nuclei_centroids_scale2_prob038_nms04.csv` (details below).
 
 `evaluation_stardist_vs_xenium.ipynb` (executed, figures embedded) holds the original
 comparison — side-by-side density maps of Xenium vs StarDist registered to the same tissue
@@ -26,36 +26,56 @@ area, plus density/spacing numbers. **It still reflects the old `prob_thresh=0.0
 has not been regenerated against the corrected CSV**, so its headline numbers are the
 over-segmented ones. Regenerating it is the main outstanding task.
 
-Code. Flat layout, three tiers — only `register.py`, `gpu_stardist.py` and `prob_sweep2.py`
-are ever imported; everything else is a standalone entry point run by hand. All scripts use
-bare relative paths, so **run them from the repo root**.
+### Layout
+
+```
+src/nuclei/   importable modules only: paths.py, register.py, gpu_stardist.py, prob_sweep2.py
+scripts/      hand-run entry points (nothing imports these)
+archive/      superseded work, kept for provenance -- see archive/README.md
+notebooks/    evaluation_stardist_vs_xenium.ipynb
+data/         immutable inputs: stardist/ xenium/ visium/ images/
+results/      ALL derived output: cache/ figures/ tables/
+models/onnx/  ONNX exports (gitignored, regenerable)
+```
+
+**`src/nuclei/paths.py` is the single source of truth for every path**, anchored to the repo
+root via `__file__`. Scripts can be run from any working directory and their outputs still
+land in `results/`. Never reintroduce a bare relative path — add a constant or use
+`paths.table()` / `paths.figure()` / `paths.cache()`.
+
+Scripts reach the package with a three-line header that puts `src/` on `sys.path`; modules
+inside the package use `from . import paths` with a fallback for direct execution. Run
+scripts by path, e.g. `python scripts/merge_sweep.py`.
+
+Code. Only `register.py`, `gpu_stardist.py` and `prob_sweep2.py` are ever imported;
+everything else is a standalone entry point.
 
 *Current — segmentation and threshold calibration:*
-- `segment_fullslide.py` — whole-slide GPU segmentation; produced the prob038 deliverable.
-- `gpu_stardist.py` — `GpuStarDist(precision=...).predict()`, the ONNX/CUDA forward pass.
+- `scripts/segment_fullslide.py` — whole-slide GPU segmentation; produced the prob038 deliverable.
+- `src/nuclei/gpu_stardist.py` — `GpuStarDist(precision=...).predict()`, the ONNX/CUDA forward pass.
   Imported by `segment_fullslide.py`, `prob_sweep2_gpu.py`, `gpu_bench.py`.
-  `--export` regenerates `onnx/` (gitignored).
-- `prob_sweep2.py` (CPU/TF) and `prob_sweep2_gpu.py` (ONNX/GPU) — the 16-tile stratified
+  `--export` regenerates `models/onnx/` (gitignored).
+- `src/nuclei/prob_sweep2.py` (CPU/TF) and `scripts/prob_sweep2_gpu.py` (ONNX/GPU) — the 16-tile stratified
   threshold sweep. The GPU one imports the CPU one for constants and tile selection.
-- `merge_sweep.py` — the merge-radius test that ruled out NMS/splitting. CSV-only, no GPU.
-- `gpu_bench.py` — one-off precision A/B; its conclusion (TF32 is safe) is already baked
+- `scripts/merge_sweep.py` — the merge-radius test that ruled out NMS/splitting. CSV-only, no GPU.
+- `scripts/gpu_bench.py` — one-off precision A/B; its conclusion (TF32 is safe) is already baked
   into the defaults elsewhere.
 
 *Current — the evaluation notebook:*
-- `register.py` — density rasterisation + masked-NCC registration; the only local module
+- `src/nuclei/register.py` — density rasterisation + masked-NCC registration; the only local module
   the notebook imports.
-- `build_notebook.py` — regenerates the notebook; re-execute with nbconvert's
+- `scripts/build_notebook.py` — regenerates the notebook; re-execute with nbconvert's
   ExecutePreprocessor (the `jupyter` CLI dispatch is broken in this env).
-- `to_pdf.py` — notebook → PDF. Needs pypandoc + xelatex; has never been run successfully.
+- `scripts/to_pdf.py` — notebook → PDF. Needs pypandoc + xelatex; has never been run successfully.
 
 *Superseded — kept for provenance, don't build on these:*
-- `prob_sweep.py` — v1 sweep, method documented as wrong (see below). Its outputs
+- `archive/prob_sweep.py` — v1 sweep, method documented as wrong (see below). Its outputs
   `prob_sweep_results.csv` / `fig_prob_sweep.png` are the invalid numbers.
-- `compare_segmentation.py` + `make_figures.py` — the earlier global density/NN analysis;
+- `archive/compare_segmentation.py` + `archive/make_figures.py` — the earlier global density/NN analysis;
   the notebook now re-implements this inline. Their `.npy` and figure outputs are stale.
-- `mi_register.py`, `dev_nonrigid.py` — alternative registrations (mutual information,
+- `archive/mi_register.py`, `archive/dev_nonrigid.py` — alternative registrations (mutual information,
   TV-L1 optical flow) that were tried and not adopted; the notebook still uses masked-NCC.
-- `stardist_smoke_test.py` — install check for the retired `.venv-stardist`. Note it prints
+- `archive/stardist_smoke_test.py` — install check for the retired `.venv-stardist`. Note it prints
   `SMOKE TEST PASSED` unconditionally, so it proves less than it claims.
 
 There are **no tests and no CI**; verification is by eye. Only `merge_sweep.py` sanity-checks

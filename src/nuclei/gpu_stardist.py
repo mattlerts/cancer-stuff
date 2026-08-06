@@ -67,7 +67,14 @@ import glob
 
 import numpy as np
 
-ONNX_DIR = "onnx"
+try:
+    from . import paths
+except ImportError:  # run as a script
+    import os as _os, sys as _sys
+    _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    import paths
+
+ONNX_DIR = os.path.join(paths.MODELS, "onnx")
 SAVED_MODEL = os.path.join(ONNX_DIR, "saved_model_he")
 ONNX_FP32 = os.path.join(ONNX_DIR, "stardist_he.onnx")
 ONNX_FP16 = os.path.join(ONNX_DIR, "stardist_he_fp16.onnx")

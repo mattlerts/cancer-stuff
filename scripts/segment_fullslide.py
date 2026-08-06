@@ -72,11 +72,16 @@ from scipy.spatial import cKDTree
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
-import prob_sweep2 as ps  # constants + global-percentile normalization, verbatim
+from nuclei import prob_sweep2 as ps  # constants + global-percentile normalization, verbatim
+
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src"))
+from nuclei import paths
 
 TIF_PATH = ps.TIF_PATH
 REF_CSV = ps.CSV_PATH
-OUT_CSV = "all_nuclei_centroids_scale2_prob038_nms04.csv"
+OUT_CSV = paths.STARDIST_CSV_PROB038
 
 PROB_THRESH = 0.38
 NMS_THRESH = ps.NMS_THRESH          # 0.4
@@ -117,7 +122,7 @@ def claim_bounds(origins, extent, tile=TILE, overlap=OVERLAP):
 def main():
     t0 = time.time()
     import tifffile
-    from gpu_stardist import GpuStarDist
+    from nuclei.gpu_stardist import GpuStarDist
 
     # ---- boundary validation of the external inputs ----
     xs_ref, ys_ref = ps.load_csv_xy(REF_CSV)
