@@ -17,23 +17,108 @@ characteristics should be similar if the StarDist segmentation is accurate.
 
 ## Current state
 
-Evaluation done. Deliverable: `evaluation_stardist_vs_xenium.ipynb` (executed, figures
-embedded) — side-by-side density maps of Xenium (ground truth) vs StarDist, registered to
-the same tissue area, plus the density/spacing numbers.
+The current deliverable is the corrected whole-slide segmentation
+`all_nuclei_centroids_scale2_prob038_nms04.csv` (details below).
 
-Code:
-- `register.py` — density rasterisation + masked-NCC registration (imported by the notebook).
+`evaluation_stardist_vs_xenium.ipynb` (executed, figures embedded) holds the original
+comparison — side-by-side density maps of Xenium vs StarDist registered to the same tissue
+area, plus density/spacing numbers. **It still reflects the old `prob_thresh=0.02` run and
+has not been regenerated against the corrected CSV**, so its headline numbers are the
+over-segmented ones. Regenerating it is the main outstanding task.
+
+Code. Flat layout, three tiers — only `register.py`, `gpu_stardist.py` and `prob_sweep2.py`
+are ever imported; everything else is a standalone entry point run by hand. All scripts use
+bare relative paths, so **run them from the repo root**.
+
+*Current — segmentation and threshold calibration:*
+- `segment_fullslide.py` — whole-slide GPU segmentation; produced the prob038 deliverable.
+- `gpu_stardist.py` — `GpuStarDist(precision=...).predict()`, the ONNX/CUDA forward pass.
+  Imported by `segment_fullslide.py`, `prob_sweep2_gpu.py`, `gpu_bench.py`.
+  `--export` regenerates `onnx/` (gitignored).
+- `prob_sweep2.py` (CPU/TF) and `prob_sweep2_gpu.py` (ONNX/GPU) — the 16-tile stratified
+  threshold sweep. The GPU one imports the CPU one for constants and tile selection.
+- `merge_sweep.py` — the merge-radius test that ruled out NMS/splitting. CSV-only, no GPU.
+- `gpu_bench.py` — one-off precision A/B; its conclusion (TF32 is safe) is already baked
+  into the defaults elsewhere.
+
+*Current — the evaluation notebook:*
+- `register.py` — density rasterisation + masked-NCC registration; the only local module
+  the notebook imports.
 - `build_notebook.py` — regenerates the notebook; re-execute with nbconvert's
   ExecutePreprocessor (the `jupyter` CLI dispatch is broken in this env).
-- `compare_segmentation.py` + `make_figures.py` — the earlier global density/NN analysis.
+- `to_pdf.py` — notebook → PDF. Needs pypandoc + xelatex; has never been run successfully.
+
+*Superseded — kept for provenance, don't build on these:*
+- `prob_sweep.py` — v1 sweep, method documented as wrong (see below). Its outputs
+  `prob_sweep_results.csv` / `fig_prob_sweep.png` are the invalid numbers.
+- `compare_segmentation.py` + `make_figures.py` — the earlier global density/NN analysis;
+  the notebook now re-implements this inline. Their `.npy` and figure outputs are stale.
+- `mi_register.py`, `dev_nonrigid.py` — alternative registrations (mutual information,
+  TV-L1 optical flow) that were tried and not adopted; the notebook still uses masked-NCC.
+- `stardist_smoke_test.py` — install check for the retired `.venv-stardist`. Note it prints
+  `SMOKE TEST PASSED` unconditionally, so it proves less than it claims.
+
+There are **no tests and no CI**; verification is by eye. Only `merge_sweep.py` sanity-checks
+the input CSV, though the conventions below ask every script to. The µm/px scale constant is
+copy-pasted across five files and has already drifted (exact `55.0/127.8358082731091` in
+`register.py`/`compare_segmentation.py`/`merge_sweep.py`, rounded `0.4302` in the sweeps) —
+worth consolidating before the next round of analysis.
 
 **Finding: the `prob_thresh=0.02` StarDist run over-segments (~2.7–3.6× denser than
 Xenium).** See [[stardist-prob002-oversegmentation]]. Spatially it detects the right
-architecture (structures align after registration); it just detects too many. Likely fix:
-raise `prob_thresh` toward the ~0.48 default.
+architecture (structures align after registration); it just detects too many.
 
-Env note: two Pythons on PATH — use **`python`** (3.14, C:\Python314) which has
-numpy/pandas/scipy/skimage/jupyter. `python3` (3.12 store build) does NOT.
+**Over-segmentation question is now RESOLVED — it's threshold-driven, not NMS/splitting.**
+An in-silico merge sweep (`merge_sweep.py`, outputs `merge_sweep_results.csv` /
+`fig_merge_sweep.png`) tested collapsing near-duplicate detections at increasing radii: the
+<3µm duplicate signature clears by merge radius ~3µm (removing only ~61k of 488k points),
+but density doesn't reach Xenium's value until r≈5–6µm — a radius that would merge
+genuinely distinct nuclei. So tighter NMS cannot fix this; `prob_thresh` is the correct
+lever, not merge/NMS radius.
+
+**Corrected threshold: `prob_thresh ≈ 0.38`.** Found via a 16-tile stratified sweep with
+global-percentile normalization (`prob_sweep2.py` = CPU/TF, `prob_sweep2_gpu.py` =
+ONNX/GPU; outputs `prob_sweep2_gpu_results.csv` / `fig_prob_sweep2_gpu.png`). Weighted
+density crosses Xenium's 4041/mm² at `prob_thresh` 0.368; the bias-robust
+relative-reduction factor crosses at 0.390. The earlier `prob_sweep.py` (v1) sweep is
+superseded/flawed: it sampled only the densest tiles (1.6× over-dense) and normalized each
+crop independently, giving a −29.9% validation error. v2 fixed both — validation is now
++3.4%, and the weighted density at `prob_thresh=0.02` reproduces the known slide-wide
+10,843/mm² to within 3.2%.
+
+**NEW DELIVERABLE — corrected whole-slide segmentation:**
+`all_nuclei_centroids_scale2_prob038_nms04.csv`. 173,835 nuclei (2.81× fewer than the
+original 487,828), density 3,935–3,941/mm² vs Xenium's 4,041 (within 2.6%), median NN
+6.26µm, frac<3µm 1.97%, coordinate range x[33.0, 19447.0] y[2.0, 21535.0]. Same `x,y`
+full-res-pixel format as the original CSV, so existing scripts consume it directly.
+Produced by `segment_fullslide.py` in 8.7 min on GPU (459 tiles processed, 69 background
+tiles skipped, 1024px tiles with 128px overlap, claim-rectangle partitioning + cross-tile
+merge at 4µm). The original prob002 CSV remains immutable.
+
+**IMPORTANT UNRESOLVED CAVEAT: no single `prob_thresh` matches both Xenium metrics at
+once.** At ~0.37, density matches (4041/mm²) but median NN is 6.9µm vs Xenium's 9.43µm. At
+the model default 0.6925, median NN matches (9.35 vs 9.43µm) but density is only
+2080/mm², about half Xenium's. This means the two modalities are not counting the same
+objects — Xenium only calls a cell where transcripts are detected, so transcript-poor
+nuclei go uncounted, while StarDist sees every haematoxylin-stained nucleus. **Treat
+Xenium as a conservative reference, not absolute ground truth. Do not keep hunting for a
+magic threshold.**
+
+Env note: `C:\Python314` no longer exists. Both `python` and `python3` on PATH now
+resolve to Microsoft Store shims with NO numpy/pandas/scipy. The working approach is
+`uv` (at `C:\Users\mlertsmi\.local\bin\uv.exe`). Verified command:
+`uv run --quiet --with numpy --with pandas --with scipy --with matplotlib --with scikit-image python <script>.py`
+resolves numpy 2.5.1, pandas 3.0.5, scipy 1.18.0.
+
+### Next steps
+
+1. Regenerate `evaluation_stardist_vs_xenium.ipynb` against the prob038 CSV — it still
+   reports the old `prob_thresh=0.02` numbers. `build_notebook.py` hardcodes the prob002
+   filename, so that needs parameterising first.
+2. Delete or archive the invalid v1 sweep outputs (`prob_sweep_results.csv`,
+   `fig_prob_sweep.png`) so they can't be mistaken for current results.
+3. Consolidate the duplicated µm/px, bin-size and Xenium-reference constants before adding
+   any new analysis — they are already inconsistent across files.
 
 ### Data
 
@@ -75,14 +160,46 @@ image/metadata) is the crux for any absolute nuclei/mm² comparison.
 
 `__MACOSX/` is a macOS archive artifact and can be ignored or deleted.
 
+`visium_spatial.tar.gz` contains: `spatial/tissue_hires_image.png` (1809×2000),
+`spatial/aligned_tissue_image.jpg` (5426×6000), `spatial/cytassist_image.tiff`
+(3000×3000), `tissue_positions.csv`, `scalefactors_json.json`, plus fiducial/detected
+tissue JPGs. Scalefactors: `spot_diameter_fullres` 127.8358, `tissue_hires_scalef`
+0.092717074, `regist_target_img_scalef` 0.2781512. 1809/0.092717 = 19511 px confirms the
+full-res H&E is 19511 × 21571.
+
+**The full-resolution H&E is present locally but NOT in git:**
+`CytAssist_FFPE_Human_Breast_Cancer_tissue_image.tif` (1.27 GB, 19505 × 21571), downloaded
+from `cf.10xgenomics.com/samples/spatial-exp/2.0.0/CytAssist_FFPE_Human_Breast_Cancer/` and
+gitignored for size. It is what `segment_fullslide.py`, `prob_sweep2*.py` and `gpu_bench.py`
+read — **anyone cloning this repo must re-download it before those scripts will run.** (The
+next-best local image, `aligned_tissue_image.jpg` inside the archive, is a 3.6× downsample
+at ~1.55 µm/px — about 4.5 px per nucleus, too coarse to segment.)
+
+**Correction: the actual `2D_versatile_he` StarDist defaults are
+`prob_thresh=0.6924782541382084`, `nms_thresh=0.3`** (verified via `model.thresholds`) —
+not the ~0.48 previously assumed.
+
 ## Working environment
 
 - Windows 11, PowerShell is the primary shell (a Bash tool is also available for POSIX
   scripts). Prefer forward-slash paths and cross-platform code.
-- **Not a git repository.** If version control would help, offer to `git init` first.
+- This is a git repository (branch `main`, initial commit 394f8fb "Initial commit:
+  StarDist vs Xenium nuclei segmentation evaluation").
 - No established language/toolchain yet. Python (pandas, numpy, scipy, scikit-image,
   matplotlib) is the natural fit for this kind of point-pattern / imaging work; pick it
   unless there's a reason not to, and note the choice when you do.
+- **Run StarDist inference via ONNX Runtime, not TensorFlow.** TF/Keras on native Windows
+  CPU takes ~300–560 s per 2048×2048 tile; the same network exported to ONNX takes 1.60 s
+  on the CPU EP and 0.10 s on CUDA with TF32 — a ~2700× speedup, with detection counts
+  IDENTICAL to CPU fp32 (verified 0.00% drift; TF32 is safe). Full-slide inference drops
+  from ~40–60 hours to ~1–9 minutes. Code: `gpu_stardist.py` (exposes
+  `GpuStarDist(precision=...).predict()`), `gpu_bench.py` (precision A/B). Env
+  `.venv-gpu` (separate from `.venv-stardist`).
+  - Gotcha: `onnxruntime-gpu` 1.28.0 links CUDA **13** (`cublasLt64_13.dll`); the
+    `nvidia-*-cu12` wheels only provide `..._12.dll`, so the CUDA provider fails to load
+    and ONNX Runtime SILENTLY falls back to CPU. Fix: install the cu13 wheels and register
+    `site-packages/nvidia/cu13/bin/x86_64` via `os.add_dll_directory`. This was NOT a
+    Blackwell/sm_120 issue. No WSL2 or admin needed.
 
 ## Conventions
 

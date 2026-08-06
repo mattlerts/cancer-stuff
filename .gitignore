@@ -2,5 +2,17 @@
 __pycache__/
 *.pyc
 
+# StarDist smoke-test venv
+.venv-stardist/
+
 # macOS archive artifact
 __MACOSX/
+
+# Full-res H&E TIFF (1.27 GB, external input)
+CytAssist_FFPE_Human_Breast_Cancer_tissue_image.tif
+
+# GPU env / ONNX exports
+.venv-gpu/
+onnx/
+*.onnx
+gpu_bench_cache.npz
